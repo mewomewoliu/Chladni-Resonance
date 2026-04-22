@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chladni Plate Resonance Simulator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Theme tokens ── */
+    :root {
+      --bg:            #080810;
+      --panel-bg:      #0e0e1a;
+      --panel-border:  #1e1e30;
+      --accent:        #c8a96e;
+      --accent-hover:  #e8c98e;
+      --text-dim:      #4a4a68;
+      --text-mid:      #7a7a9a;
+      --text-label:    #d4c9b8;
+      --input-track:   #1e1e30;
+      --input-bg:      #08080f;
+      --btn-border:    #252538;
+      --btn-hover-bg:  #141424;
+      --stats-dim:     #3a3a5a;
+      --stats-val:     #5a5a7a;
+      --hint-color:    #252538;
+      --scrollbar:     #2a2a42;
+      --badge-bg:      #08080f;
+      --badge-border:  #2a2a42;
+    }
+
+    body.light {
+      --bg:            #f0ece2;
+      --panel-bg:      #e8e2d4;
+      --panel-border:  #ccc4b0;
+      --accent:        #7a4f1e;
+      --accent-hover:  #9a6f3e;
+      --text-dim:      #9a8e78;
+      --text-mid:      #6a5e4a;
+      --text-label:    #2a2010;
+      --input-track:   #d0c8b8;
+      --input-bg:      #f8f4ec;
+      --btn-border:    #c4baa8;
+      --btn-hover-bg:  #ddd8ca;
+      --stats-dim:     #b0a898;
+      --stats-val:     #7a6e5a;
+      --hint-color:    #c0b8a8;
+      --scrollbar:     #c0b0a0;
+      --badge-bg:      #f8f4ec;
+      --badge-border:  #ccc4b0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-label);
+      font-family: 'Courier New', monospace;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    /* ── Panel ── */
+    #panel {
+      width: 262px;
+      min-width: 262px;
+      background: var(--panel-bg);
+      border-right: 1px solid var(--panel-border);
+      padding: 16px 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    #panel::-webkit-scrollbar { width: 4px; }
+    #panel::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 2px; }
+
+    /* ── Panel header ── */
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .panel-title {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    #themeBtn {
+      font-size: 9px;
+      padding: 4px 8px;
+      letter-spacing: 1px;
+    }
+
+    /* ── Labels ── */
+    .section-label {
+      font-size: 9px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    .mode-badge {
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      border-radius: 5px;
+      text-align: center;
+      padding: 8px 0;
+      font-size: 22px;
+      letter-spacing: 6px;
+      color: var(--accent);
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    /* ── Sliders ── */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .control-row:last-child { margin-bottom: 0; }
+
+    .row-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-mid);
+    }
+
+    .row-label span:last-child { color: var(--accent); font-weight: bold; }
+
+    input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      height: 2px;
+      background: var(--input-track);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 11px;
+      background: var(--accent);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb { background: var(--accent-hover); }
+
+    /* ── Select ── */
+    select {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-mid);
+      font-family: 'Courier New', monospace;
+      font-size: 10px;
+      padding: 6px 8px;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    select optgroup { color: var(--text-mid); }
+
+    /* ── Preset grid ── */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    /* ── Buttons ── */
+    button {
+      background: transparent;
+      border: 1px solid var(--btn-border);
+      color: var(--text-mid);
+      font-family: 'Courier New', monospace;
+      font-size: 9px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 3px;
+      padding: 6px 4px;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    button:hover {
+      background: var(--btn-hover-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.on {
+      background: var(--btn-hover-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-full { width: 100%; padding: 7px; font-size: 10px; }
+
+    .btn-row { display: flex; gap: 6px; }
+    .btn-row .btn-full { flex: 1; }
+
+    /* ── Stats ── */
+    .stats {
+      font-size: 9px;
+      color: var(--stats-dim);
+      line-height: 2;
+      border-top: 1px solid var(--panel-border);
+      padding-top: 10px;
+    }
+
+    .stats span { color: var(--stats-val); }
+
+    /* ── Canvas area ── */
+    #sketch-holder {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas { display: block; }
+
+    #hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--hint-color);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<div id="panel">
+
+  <div class="panel-header">
+    <div class="panel-title">Chladni Resonance</div>
+    <button id="themeBtn" onclick="toggleTheme()">Light</button>
+  </div>
+
+  <!-- Active mode -->
+  <div>
+    <div class="section-label">Active Mode</div>
+    <div class="mode-badge" id="modeBadge">2, 3</div>
+  </div>
+
+  <!-- Mode sliders -->
+  <div>
+    <div class="section-label">Mode Numbers</div>
+    <div class="control-row">
+      <div class="row-label"><span>m</span><span id="mVal">2</span></div>
+      <input type="range" id="mSlider" min="1" max="9" value="2" step="1">
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>n</span><span id="nVal">3</span></div>
+      <input type="range" id="nSlider" min="1" max="9" value="3" step="1">
+    </div>
+  </div>
+
+  <!-- Presets -->
+  <div>
+    <div class="section-label">Classic Presets</div>
+    <div class="preset-grid">
+      <button onclick="setPreset(1,2)">1,2</button>
+      <button onclick="setPreset(2,3)">2,3</button>
+      <button onclick="setPreset(1,3)">1,3</button>
+      <button onclick="setPreset(3,4)">3,4</button>
+      <button onclick="setPreset(2,5)">2,5</button>
+      <button onclick="setPreset(3,5)">3,5</button>
+      <button onclick="setPreset(4,5)">4,5</button>
+      <button onclick="setPreset(4,7)">4,7</button>
+      <button onclick="setPreset(5,6)">5,6</button>
+      <button onclick="setPreset(3,7)">3,7</button>
+      <button onclick="setPreset(6,7)">6,7</button>
+      <button onclick="setPreset(5,8)">5,8</button>
+    </div>
+  </div>
+
+  <!-- Dynamics -->
+  <div>
+    <div class="section-label">Dynamics</div>
+    <div class="control-row">
+      <div class="row-label"><span>Force Strength</span><span id="forceVal">1.0</span></div>
+      <input type="range" id="forceSlider" min="0.1" max="4.0" value="1.0" step="0.1">
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>Damping</span><span id="dampVal">0.88</span></div>
+      <input type="range" id="dampSlider" min="0.50" max="0.98" value="0.88" step="0.01">
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>Excitation Noise</span><span id="noiseVal">0.25</span></div>
+      <input type="range" id="noiseSlider" min="0.0" max="2.0" value="0.25" step="0.05">
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>Particle Count</span><span id="countVal">3000</span></div>
+      <input type="range" id="countSlider" min="500" max="8000" value="3000" step="500">
+    </div>
+  </div>
+
+  <!-- Visual -->
+  <div>
+    <div class="section-label">Visual</div>
+    <div class="control-row">
+      <div class="row-label"><span>Color Palette</span></div>
+      <select id="colorMode">
+        <optgroup label="Natural">
+          <option value="sand">Sand / Salt</option>
+          <option value="copper">Copper Dust</option>
+          <option value="ember">Ember</option>
+        </optgroup>
+        <optgroup label="Atmospheric">
+          <option value="aurora">Aurora Borealis</option>
+          <option value="sunset">Sunset</option>
+          <option value="deep_sea">Deep Ocean</option>
+        </optgroup>
+        <optgroup label="Vivid">
+          <option value="electric">Electric Blue</option>
+          <option value="neon">Neon Spectrum</option>
+          <option value="acid">Acid</option>
+          <option value="rose">Rose Gold</option>
+        </optgroup>
+        <optgroup label="Cosmic">
+          <option value="ice">Ice Crystal</option>
+          <option value="galaxy">Galaxy</option>
+          <option value="spectral">Spectral</option>
+          <option value="mono">Monochrome</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>Particle Size</span><span id="sizeVal">2.0</span></div>
+      <input type="range" id="sizeSlider" min="0.5" max="5.0" value="2.0" step="0.5">
+    </div>
+    <div class="control-row">
+      <div class="row-label"><span>Trail Length</span><span id="trailVal">18</span></div>
+      <input type="range" id="trailSlider" min="4" max="60" value="18" step="2">
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div>
+    <div class="section-label">Options</div>
+    <div class="btn-row" style="margin-bottom:6px">
+      <button class="btn-full" id="symBtn" onclick="toggleSymmetry()">Antisymmetric</button>
+      <button class="btn-full" id="nodalBtn" onclick="toggleNodal()">Nodal Off</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-full" id="pauseBtn" onclick="togglePause()">Pause</button>
+      <button class="btn-full" onclick="resetParticles()">Reset</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    FPS &nbsp;&nbsp;&nbsp;&nbsp;<span id="fps">--</span><br>
+    Settled &nbsp;&nbsp;<span id="settled">--%</span><br>
+    Particles <span id="pcount">--</span>
+  </div>
+
+</div>
+
+<div id="sketch-holder">
+  <div id="hint">DRAG TO PERTURB  ·  SCROLL TO ZOOM</div>
+</div>
+
+<script>
+// ── Shared state ──────────────────────────────────────────────────────────────
+const S = {
+  m: 2, n: 3,
+  force: 1.0,
+  damping: 0.88,
+  noise: 0.25,
+  count: 3000,
+  colorMode: 'sand',
+  particleSize: 2.0,
+  trailAlpha: 18,
+  symmetric: false,
+  showNodal: false,
+  running: true,
+  lightMode: false,
+  lightModeChanged: false,
+  zoom: 1.0,
+  needsReset: false,
+};
+
+// ── Theme toggle ──────────────────────────────────────────────────────────────
+function toggleTheme() {
+  S.lightMode = !S.lightMode;
+  S.lightModeChanged = true;
+  document.body.classList.toggle('light', S.lightMode);
+  document.getElementById('themeBtn').textContent = S.lightMode ? 'Dark' : 'Light';
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function setPreset(m, n) {
+  S.m = m; S.n = n; S.needsReset = true;
+  document.getElementById('mSlider').value = m;
+  document.getElementById('nSlider').value = n;
+  document.getElementById('mVal').textContent = m;
+  document.getElementById('nVal').textContent = n;
+  document.getElementById('modeBadge').textContent = `${m}, ${n}`;
+}
+
+function resetParticles() { S.needsReset = true; }
+
+function toggleSymmetry() {
+  S.symmetric = !S.symmetric;
+  S.needsReset = true;
+  const b = document.getElementById('symBtn');
+  b.textContent = S.symmetric ? 'Symmetric' : 'Antisymmetric';
+  b.classList.toggle('on', S.symmetric);
+}
+
+function toggleNodal() {
+  S.showNodal = !S.showNodal;
+  const b = document.getElementById('nodalBtn');
+  b.textContent = S.showNodal ? 'Nodal On' : 'Nodal Off';
+  b.classList.toggle('on', S.showNodal);
+}
+
+function togglePause() {
+  S.running = !S.running;
+  const b = document.getElementById('pauseBtn');
+  b.textContent = S.running ? 'Pause' : 'Resume';
+  b.classList.toggle('on', !S.running);
+}
+
+// ── Slider bindings ───────────────────────────────────────────────────────────
+const sliderDefs = [
+  ['mSlider',     'mVal',      'int',   v => { S.m = v; S.needsReset = true; document.getElementById('modeBadge').textContent = `${S.m}, ${S.n}`; }],
+  ['nSlider',     'nVal',      'int',   v => { S.n = v; S.needsReset = true; document.getElementById('modeBadge').textContent = `${S.m}, ${S.n}`; }],
+  ['forceSlider', 'forceVal',  'float', v => S.force = v],
+  ['dampSlider',  'dampVal',   'float', v => S.damping = v],
+  ['noiseSlider', 'noiseVal',  'float', v => S.noise = v],
+  ['countSlider', 'countVal',  'int',   v => { S.count = v; S.needsReset = true; }],
+  ['sizeSlider',  'sizeVal',   'float', v => S.particleSize = v],
+  ['trailSlider', 'trailVal',  'int',   v => S.trailAlpha = v],
+];
+
+sliderDefs.forEach(([id, valId, type, fn]) => {
+  document.getElementById(id).addEventListener('input', function() {
+    const v = type === 'int' ? parseInt(this.value) : parseFloat(this.value);
+    document.getElementById(valId).textContent = v;
+    fn(v);
+  });
+});
+
+document.getElementById('colorMode').addEventListener('change', function() {
+  S.colorMode = this.value;
+});
+
+// ── p5 sketch ─────────────────────────────────────────────────────────────────
+new p5(function(p) {
+  let particles = [];
+  let PX, PY, PL;
+  let nodalBuffer;
+  let nodalDirty = true;
+  let lastM, lastN, lastSym, lastLight;
+
+  // ── Palettes ── (t = perlin noise 0..1, px/py = canvas coords)
+  // Each returns [hue, sat, bri, alpha] in HSB(360,100,100,100)
+  const PALETTES = {
+    // Natural
+    sand:     t      => [34 + t*10,  25 + t*22, 80 + t*12, 100],
+    copper:   t      => [20 + t*14,  55 + t*28, 65 + t*22, 100],
+    ember:    t      => [t * 38,     88 + t*8,  85 + t*10, 100],
+
+    // Atmospheric
+    aurora:   t      => [130 + t*140, 68 + t*22, 72 + t*22, 100],
+    sunset:   t      => [8 + t*55,   82 + t*12, 88 + t*8,  100],
+    deep_sea: t      => [175 + t*35, 78 + t*18, 60 + t*28, 100],
+
+    // Vivid
+    electric: t      => [195 + t*38, 78 + t*14, 88 + t*10, 100],
+    neon:     t      => [t * 360,    100,        96,        92],
+    acid:     t      => [80 + t*30,  92 + t*6,  90 + t*8,  100],
+    rose:     t      => [335 + t*25, 42 + t*32, 80 + t*16, 100],
+
+    // Cosmic
+    ice:      t      => [192 + t*22, 42 + t*28, 85 + t*12, 100],
+    galaxy:   t      => [248 + t*68, t > 0.82 ? 15 : 65 + t*28, t > 0.82 ? 100 : 60 + t*28, 100],
+    spectral: (t, px, py) => [(px + py) * 0.14 % 360, 68, 90, 95],
+    mono:     t      => [0, 0, 55 + t*35, 95],
+  };
+
+  // ── Wave function ──────────────────────────────────────────────────────────
+  function waveAt(px, py) {
+    const m = S.m, n = S.n;
+    const K = Math.PI / PL;
+    const x = px - PX, y = py - PY;
+
+    const mKx = m*K*x, nKx = n*K*x, mKy = m*K*y, nKy = n*K*y;
+    const cMx = Math.cos(mKx), cNx = Math.cos(nKx);
+    const cMy = Math.cos(mKy), cNy = Math.cos(nKy);
+    const sMx = Math.sin(mKx), sNx = Math.sin(nKx);
+    const sMy = Math.sin(mKy), sNy = Math.sin(nKy);
+
+    const sg = S.symmetric ? 1 : -1;
+    const z     = cMx*cNy + sg*cNx*cMy;
+    const dzdx  = -(m*K)*sMx*cNy  + sg*(-(n*K)*sNx*cMy);
+    const dzdy  = cMx*(-(n*K)*sNy) + sg*cNx*(-(m*K)*sMy);
+
+    return { z, dzdx, dzdy };
+  }
+
+  // ── Particle color ─────────────────────────────────────────────────────────
+  function particleColor(px, py) {
+    const t = p.noise(px * 0.006, py * 0.006, p.frameCount * 0.0005);
+    const fn = PALETTES[S.colorMode] || PALETTES.sand;
+    let [h, s, b, a] = fn(t, px, py);
+    if (S.lightMode) {
+      // Invert brightness so particles appear dark on the light background
+      b = (100 - b) * 0.55 + 6;
+      s = Math.min(100, s * 1.12);
+    }
+    return p.color(h, s, b, a);
+  }
+
+  // ── Init particles ─────────────────────────────────────────────────────────
+  function initParticles() {
+    particles = [];
+    for (let i = 0; i < S.count; i++) {
+      particles.push({ x: PX + p.random()*PL, y: PY + p.random()*PL, vx: 0, vy: 0 });
+    }
+    nodalDirty = true;
+    S.needsReset = false;
+  }
+
+  // ── Nodal overlay ──────────────────────────────────────────────────────────
+  function buildNodalBuffer() {
+    const res = 2;
+    const buf = p.createGraphics(p.width, p.height);
+    buf.colorMode(p.HSB, 360, 100, 100, 100);
+    buf.noStroke();
+    const threshold = 0.08;
+    const [nh, ns, nb, na] = S.lightMode ? [195, 60, 35, 65] : [180, 58, 78, 48];
+    for (let ix = 0; ix <= PL; ix += res) {
+      for (let iy = 0; iy <= PL; iy += res) {
+        if (Math.abs(waveAt(PX+ix, PY+iy).z) < threshold) {
+          buf.fill(nh, ns, nb, na);
+          buf.rect(PX+ix, PY+iy, res, res);
+        }
+      }
+    }
+    nodalBuffer = buf;
+    nodalDirty = false;
+    lastM = S.m; lastN = S.n; lastSym = S.symmetric; lastLight = S.lightMode;
+  }
+
+  // ── Plate geometry ─────────────────────────────────────────────────────────
+  function computePlate() {
+    const margin = 40;
+    PL = Math.min(p.width - margin*2, p.height - margin*2);
+    PX = margin;
+    PY = (p.height - PL) / 2;
+  }
+
+  // ── p5 lifecycle ───────────────────────────────────────────────────────────
+  p.setup = function() {
+    const holder = document.getElementById('sketch-holder');
+    const cv = p.createCanvas(holder.clientWidth, holder.clientHeight);
+    cv.parent('sketch-holder');
+    p.colorMode(p.HSB, 360, 100, 100, 100);
+    p.frameRate(60);
+    computePlate();
+    initParticles();
+  };
+
+  p.draw = function() {
+    if (S.needsReset) initParticles();
+
+    // Hard clear on theme switch to avoid ugly blend frames
+    if (S.lightModeChanged) {
+      p.background(S.lightMode ? p.color(38, 5, 97) : p.color(230, 8, 5));
+      S.lightModeChanged = false;
+      nodalDirty = true;
+    }
+
+    // Rebuild nodal if stale
+    if (nodalDirty || lastM !== S.m || lastN !== S.n || lastSym !== S.symmetric || lastLight !== S.lightMode) {
+      nodalDirty = true;
+      if (S.showNodal) buildNodalBuffer();
+    }
+
+    // Motion-blur fade rectangle
+    p.noStroke();
+    if (S.lightMode) {
+      p.fill(38, 5, 97, S.trailAlpha);
+    } else {
+      p.fill(230, 8, 5, S.trailAlpha);
+    }
+    p.rect(0, 0, p.width, p.height);
+
+    // Plate frame
+    p.noFill();
+    if (S.lightMode) {
+      p.stroke(28, 18, 62, 90);
+      p.strokeWeight(1.5);
+      p.rect(PX, PY, PL, PL, 2);
+      p.stroke(28, 14, 50, 70);
+    } else {
+      p.stroke(220, 12, 22, 90);
+      p.strokeWeight(1.5);
+      p.rect(PX, PY, PL, PL, 2);
+      p.stroke(220, 15, 35, 70);
+    }
+    p.strokeWeight(1);
+    const tk = 10;
+    [[PX,PY],[PX+PL,PY],[PX,PY+PL],[PX+PL,PY+PL]].forEach(([cx,cy]) => {
+      const sx = cx === PX ? 1 : -1, sy = cy === PY ? 1 : -1;
+      p.line(cx, cy, cx + sx*tk, cy);
+      p.line(cx, cy, cx, cy + sy*tk);
+    });
+
+    // Nodal overlay
+    if (S.showNodal) {
+      if (nodalDirty) buildNodalBuffer();
+      p.image(nodalBuffer, 0, 0);
+    }
+
+    // Simulate & draw
+    p.noStroke();
+    let settled = 0;
+
+    for (let i = 0; i < particles.length; i++) {
+      const pt = particles[i];
+
+      if (S.running) {
+        const { z, dzdx, dzdy } = waveAt(pt.x, pt.y);
+        const fs = -2 * z * S.force;
+        pt.vx += fs * dzdx;
+        pt.vy += fs * dzdy;
+
+        if (S.noise > 0) {
+          pt.vx += (p.random() - 0.5) * 2 * S.noise;
+          pt.vy += (p.random() - 0.5) * 2 * S.noise;
+        }
+
+        pt.vx *= S.damping;
+        pt.vy *= S.damping;
+        pt.x  += pt.vx;
+        pt.y  += pt.vy;
+
+        if (pt.x < PX)      { pt.x = PX*2 - pt.x;           pt.vx *= -0.4; }
+        if (pt.x > PX + PL) { pt.x = 2*(PX+PL) - pt.x;      pt.vx *= -0.4; }
+        if (pt.y < PY)      { pt.y = PY*2 - pt.y;            pt.vy *= -0.4; }
+        if (pt.y > PY + PL) { pt.y = 2*(PY+PL) - pt.y;      pt.vy *= -0.4; }
+
+        pt.x = p.constrain(pt.x, PX, PX+PL);
+        pt.y = p.constrain(pt.y, PY, PY+PL);
+      }
+
+      if (Math.sqrt(pt.vx*pt.vx + pt.vy*pt.vy) < 0.12) settled++;
+      p.fill(particleColor(pt.x, pt.y));
+      p.circle(pt.x, pt.y, S.particleSize);
+    }
+
+    if (p.frameCount % 20 === 0) {
+      document.getElementById('fps').textContent     = Math.round(p.frameRate());
+      document.getElementById('settled').textContent = Math.round(settled / particles.length * 100) + '%';
+      document.getElementById('pcount').textContent  = particles.length.toLocaleString();
+    }
+  };
+
+  // ── Mouse drag perturbation ────────────────────────────────────────────────
+  p.mouseDragged = function() {
+    if (p.mouseX < PX || p.mouseX > PX+PL || p.mouseY < PY || p.mouseY > PY+PL) return;
+    const radius = 40, strength = 4;
+    const dx = p.mouseX - p.pmouseX, dy = p.mouseY - p.pmouseY;
+    for (const pt of particles) {
+      const d = p.dist(pt.x, pt.y, p.mouseX, p.mouseY);
+      if (d < radius) {
+        const f = (1 - d/radius) * strength;
+        pt.vx += dx*f; pt.vy += dy*f;
+      }
+    }
+  };
+
+  // ── Scroll zoom ────────────────────────────────────────────────────────────
+  p.mouseWheel = function(e) {
+    S.zoom = p.constrain(S.zoom - e.delta * 0.001, 0.4, 2.5);
+    const cx = PX + PL/2, cy = PY + PL/2;
+    const base = Math.min(p.width, p.height) * 0.82;
+    PL = base * S.zoom;
+    PX = cx - PL/2;
+    PY = cy - PL/2;
+    nodalDirty = true;
+    return false;
+  };
+
+  p.windowResized = function() {
+    const holder = document.getElementById('sketch-holder');
+    p.resizeCanvas(holder.clientWidth, holder.clientHeight);
+    computePlate();
+    S.needsReset = true;
+    nodalDirty = true;
+  };
+});
+</script>
+</body>
+</html>
